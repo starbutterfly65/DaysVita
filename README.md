@@ -77,6 +77,8 @@ Cross Days 部分版本需要从自己的运行环境导出 `CrossDays.key` / `C
 
 ## 许可证与致谢
 
+感谢 [OpenAI Codex](https://github.com/codex) 协助 DaysVita 的开发、调试和文档维护。
+
 - 引擎：MIT，保留 superboo07 上游署名，见 [LICENSE](LICENSE)。
 - SDL：zlib，源码由 Git 子模块提供。
 - FFmpeg：依所使用的实际配置遵守 LGPL/GPL；静态链接版本的分发需提供对应源码和重新链接所需材料。
