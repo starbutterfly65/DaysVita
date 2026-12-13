@@ -5,6 +5,9 @@ DaysVita 是 DaysEngine 的 PS Vita 原生移植，基于 [superboo07/DaysEngine
 
 支持从自己的游戏安装文件运行 School Days（SD）、School Days HQ、Shiny Days 和 Cross Days，包含中文脚本兼容、中文字体、手柄操作、菜单与存档适配。
 
+## 发布
+完整构建仅发布在https://space.bilibili.com/247857391下的相关视频评论区，暂时不会发布在release页。
+
 ## 当前状态
 
 VitaSDK 原生 ARMv7 构建可生成 VPK。School Days HQ、Shiny Days 和 Cross Days 均已进行超过 20 小时的测试。SD 仍待完整测试。
