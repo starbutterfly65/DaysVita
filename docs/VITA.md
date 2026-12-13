@@ -29,13 +29,12 @@ powershell -ExecutionPolicy Bypass -File tools/build-vita.ps1 -Sdk $env:VITASDK 
 
 产物：`vita/build-daysengine/daysengine_vita_probe.vpk`。本仓库未自动发布现有个人 VPK，其中的自有菜单素材未纳入公开构建输入。
 
-## School Days 2005 运行适配
+## School Days（SD）运行适配
 
-将自己的 `SD.exe` 和 `PACKS/` 放到 `ux0:data/DaysVita/school days 2005/`，保留同一安装下的编号增量包。在启动器按 △，从设置菜单进入 **School Days 2005**。游戏从原版 GPK 加载标题、剧情控制条、存读档、回放、OPTION、BACKLOG 和确认窗口素材。
+将自己的 `SD.exe` 和 `PACKS/` 放到 `ux0:data/DaysVita/school days 2005/`，保留同一安装下的编号增量包。在启动器选中 **School Days HQ** 并按 ×，在二级菜单按 △ 切换至 **School Days（SD）**，再按 × 启动。游戏从原版 GPK 加载标题、剧情控制条、存读档、回放、OPTION、BACKLOG 和确认窗口素材。
 
-- 标题和菜单用方向键导航、× 确认、○ 返回。游戏中也沿用另外三部作品的手柄习惯：× 确认或暂停，○ 取消，方向键操作剧情选项。
-- 剧情中 △ 切换 AUTO，□ 跳到本段的剧情选项，SELECT 打开 OPTION，右摇杆按下切换顶部控制条焦点。焦点位于控制条时，左右方向键移动项目，× 执行。焦点离开控制条时，左方向键回退五秒，右方向键跳至下一句。L／R 调节速度，START 退出。
-- 顶部控制条保留原版暂停、四档速度、AUTO、OPTION、BACKLOG 和 SAVE 项目。对应存读档页有 `001–010` 十个页签，每页十槽，L／R 翻页。
+- 默认按键和前屏触控说明见[操作说明](../README.md#操作说明)。
+- 顶部控制条包含暂停、四档速度、AUTO、OPTION、BACKLOG 和 SAVE。
 - 存读档界面有 `001–010` 十个页签，每页十槽。L／R 翻页，方向键也可选择页签和存档槽。写入后保留当前页与当前槽。
 - 将 PC 的 `SDLOCAL*.DAT` 复制到游戏目录下的 `SAVE/` 即可读取。Vita 新建与覆盖的存档写入 `DaysVita-SD2005-*.save`。旧版自动进度 `DaysVita-SD2005.resume` 在第 10 页最后一个空槽可读。
 
