@@ -1,0 +1,8 @@
+[package]
+name = "save-prompt-check"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[dependencies]
+days-gpk = { path = "../../crates/days-gpk" }
+days-ui = { path = "../../crates/days-ui" }

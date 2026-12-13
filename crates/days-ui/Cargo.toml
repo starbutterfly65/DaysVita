@@ -1,0 +1,11 @@
+[package]
+name = "days-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The game's own UI: CMAP hit maps, _CHIP sprite atlases and screen compositing."
+
+[dependencies]
+png.workspace = true
+thiserror.workspace = true
+log.workspace = true

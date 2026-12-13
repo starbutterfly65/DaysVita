@@ -1,0 +1,7 @@
+# Native Vita paths are set by tools/build-vita.ps1.
+# Host runtime builds require SDL3 and FFmpeg configured separately.
+[net]
+git-fetch-with-cli = true
+
+[registries.crates-io]
+protocol = "sparse"

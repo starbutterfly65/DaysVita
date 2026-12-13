@@ -1,0 +1,390 @@
+diff --git a/libavcodec/vc1.h b/libavcodec/vc1.h
+index f2a52c19c..25e756ff0 100644
+--- a/libavcodec/vc1.h
++++ b/libavcodec/vc1.h
+@@ -404,8 +404,14 @@ typedef struct VC1Context{
+     int resync_marker;           ///< could this stream contain resync markers
+ 
+     DECLARE_ALIGNED_32(int16_t, blocks)[6][64];
++    int64_t probe_started;
++    unsigned probe_until_sample;
++    uint64_t probe_totals[7];
++    uint64_t probe_current[5];
+ } VC1Context;
+ 
++void daysengine_vc1_probe_take_v2(const AVCodecContext *avctx, uint64_t *totals);
++
+ /**
+  * Decode Simple/Main Profiles sequence header
+  * @see Figure 7-8, p16-17
+diff --git a/libavcodec/vc1_block.c b/libavcodec/vc1_block.c
+index 10cb45908..1a0fa904e 100644
+--- a/libavcodec/vc1_block.c
++++ b/libavcodec/vc1_block.c
+@@ -36,6 +36,76 @@
+ #include "vc1_pred.h"
+ #include "vc1acdata.h"
+ #include "vc1data.h"
++#include "libavutil/time.h"
++
++enum {
++    PROBE_COEFF,
++    PROBE_MOTION,
++    PROBE_RECON,
++    PROBE_FILTER,
++    PROBE_WRITEBACK,
++    PROBE_TOTAL,
++    PROBE_SAMPLES,
++};
++
++static av_always_inline void vc1_probe_begin(VC1Context *v)
++{
++    if (v->probe_until_sample) {
++        v->probe_until_sample--;
++        return;
++    }
++    v->probe_until_sample = 256;
++    memset(v->probe_current, 0, sizeof(v->probe_current));
++    v->probe_started = av_gettime_relative();
++}
++
++static av_always_inline void vc1_probe_end(VC1Context *v)
++{
++    if (v->probe_started) {
++        v->probe_totals[PROBE_TOTAL] += av_gettime_relative() - v->probe_started;
++        v->probe_totals[PROBE_SAMPLES]++;
++        for (int phase = PROBE_COEFF; phase < PROBE_TOTAL; phase++)
++            v->probe_totals[phase] += v->probe_current[phase];
++        v->probe_started = 0;
++    }
++}
++
++void daysengine_vc1_probe_take_v2(const AVCodecContext *avctx, uint64_t *totals)
++{
++    if (avctx->codec_id == AV_CODEC_ID_WMV3 && avctx->priv_data) {
++        VC1Context *v = avctx->priv_data;
++        memcpy(totals, v->probe_totals, sizeof(v->probe_totals));
++        memset(v->probe_totals, 0, sizeof(v->probe_totals));
++    }
++}
++
++static av_always_inline int64_t vc1_probe_clock(const VC1Context *v)
++{
++    return v->probe_started ? av_gettime_relative() : 0;
++}
++
++static av_always_inline void vc1_probe_add(VC1Context *v, int phase, int64_t started)
++{
++    if (started)
++        v->probe_current[phase] += av_gettime_relative() - started;
++}
++
++#define VC1_PROBE_STEP(v, phase, call) do { \
++    const int64_t probe_start = vc1_probe_clock(v); \
++    call; \
++    vc1_probe_add(v, phase, probe_start); \
++} while (0)
++
++#define ff_vc1_mc_1mv(v, ...) \
++    VC1_PROBE_STEP(v, PROBE_MOTION, ff_vc1_mc_1mv(v, __VA_ARGS__))
++#define ff_vc1_mc_4mv_luma(v, ...) \
++    VC1_PROBE_STEP(v, PROBE_MOTION, ff_vc1_mc_4mv_luma(v, __VA_ARGS__))
++#define ff_vc1_mc_4mv_chroma(v, ...) \
++    VC1_PROBE_STEP(v, PROBE_MOTION, ff_vc1_mc_4mv_chroma(v, __VA_ARGS__))
++#define ff_vc1_mc_4mv_chroma4(v, ...) \
++    VC1_PROBE_STEP(v, PROBE_MOTION, ff_vc1_mc_4mv_chroma4(v, __VA_ARGS__))
++#define vc1_probe_transform(v, transform, ...) \
++    VC1_PROBE_STEP(v, PROBE_RECON, (v)->vc1dsp.transform(__VA_ARGS__))
+ 
+ // offset tables for interlaced picture MVDATA decoding
+ static const uint8_t offset_table[2][9] = {
+@@ -1090,6 +1160,7 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+     int ttblk = ttmb & 7;
+     int pat = 0;
+     int quant = FFABS(mquant);
++    int64_t coeff_started;
+ 
+     s->bdsp.clear_block(block);
+ 
+@@ -1126,6 +1197,7 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+         pat  = 0xF;
+         i    = 0;
+         last = 0;
++        coeff_started = vc1_probe_clock(v);
+         while (!last) {
+             int ret = vc1_decode_ac_coeff(v, &last, &skip, &value, v->codingset2);
+             if (ret < 0)
+@@ -1141,12 +1213,13 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+             if (!v->pquantizer)
+                 block[idx] += (block[idx] < 0) ? -quant : quant;
+         }
++        vc1_probe_add(v, PROBE_COEFF, coeff_started);
+         if (!skip_block) {
+             if (i == 1)
+-                v->vc1dsp.vc1_inv_trans_8x8_dc(dst, linesize, block);
++                vc1_probe_transform(v, vc1_inv_trans_8x8_dc, dst, linesize, block);
+             else {
+-                v->vc1dsp.vc1_inv_trans_8x8(block);
+-                s->idsp.add_pixels_clamped(block, dst, linesize);
++                vc1_probe_transform(v, vc1_inv_trans_8x8, block);
++                VC1_PROBE_STEP(v, PROBE_WRITEBACK, s->idsp.add_pixels_clamped(block, dst, linesize));
+             }
+         }
+         break;
+@@ -1156,6 +1229,7 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+             last = subblkpat & (1 << (3 - j));
+             i    = 0;
+             off  = (j & 1) * 4 + (j & 2) * 16;
++            coeff_started = vc1_probe_clock(v);
+             while (!last) {
+                 int ret = vc1_decode_ac_coeff(v, &last, &skip, &value, v->codingset2);
+                 if (ret < 0)
+@@ -1171,11 +1245,12 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+                 if (!v->pquantizer)
+                     block[idx + off] += (block[idx + off] < 0) ? -quant : quant;
+             }
++            vc1_probe_add(v, PROBE_COEFF, coeff_started);
+             if (!(subblkpat & (1 << (3 - j))) && !skip_block) {
+                 if (i == 1)
+-                    v->vc1dsp.vc1_inv_trans_4x4_dc(dst + (j & 1) * 4 + (j & 2) * 2 * linesize, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_4x4_dc, dst + (j & 1) * 4 + (j & 2) * 2 * linesize, linesize, block + off);
+                 else
+-                    v->vc1dsp.vc1_inv_trans_4x4(dst + (j & 1) * 4 + (j & 2) *  2 * linesize, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_4x4, dst + (j & 1) * 4 + (j & 2) *  2 * linesize, linesize, block + off);
+             }
+         }
+         break;
+@@ -1185,6 +1260,7 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+             last = subblkpat & (1 << (1 - j));
+             i    = 0;
+             off  = j * 32;
++            coeff_started = vc1_probe_clock(v);
+             while (!last) {
+                 int ret = vc1_decode_ac_coeff(v, &last, &skip, &value, v->codingset2);
+                 if (ret < 0)
+@@ -1200,11 +1276,12 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+                 if (!v->pquantizer)
+                     block[idx] += (block[idx] < 0) ? -quant : quant;
+             }
++            vc1_probe_add(v, PROBE_COEFF, coeff_started);
+             if (!(subblkpat & (1 << (1 - j))) && !skip_block) {
+                 if (i == 1)
+-                    v->vc1dsp.vc1_inv_trans_8x4_dc(dst + j * 4 * linesize, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_8x4_dc, dst + j * 4 * linesize, linesize, block + off);
+                 else
+-                    v->vc1dsp.vc1_inv_trans_8x4(dst + j * 4 * linesize, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_8x4, dst + j * 4 * linesize, linesize, block + off);
+             }
+         }
+         break;
+@@ -1214,6 +1291,7 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+             last = subblkpat & (1 << (1 - j));
+             i    = 0;
+             off  = j * 4;
++            coeff_started = vc1_probe_clock(v);
+             while (!last) {
+                 int ret = vc1_decode_ac_coeff(v, &last, &skip, &value, v->codingset2);
+                 if (ret < 0)
+@@ -1229,11 +1307,12 @@ static int vc1_decode_p_block(VC1Context *v, int16_t block[64], int n,
+                 if (!v->pquantizer)
+                     block[idx] += (block[idx] < 0) ? -quant : quant;
+             }
++            vc1_probe_add(v, PROBE_COEFF, coeff_started);
+             if (!(subblkpat & (1 << (1 - j))) && !skip_block) {
+                 if (i == 1)
+-                    v->vc1dsp.vc1_inv_trans_4x8_dc(dst + j * 4, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_4x8_dc, dst + j * 4, linesize, block + off);
+                 else
+-                    v->vc1dsp.vc1_inv_trans_4x8(dst + j*4, linesize, block + off);
++                    vc1_probe_transform(v, vc1_inv_trans_4x8, dst + j*4, linesize, block + off);
+             }
+         }
+         break;
+@@ -1326,13 +1405,14 @@ static int vc1_decode_p_mb(VC1Context *v)
+                     if (i == 1 || i == 3 || s->mb_x)
+                         v->c_avail = v->mb_type[s->block_index[i] - 1];
+ 
+-                    ret = vc1_decode_intra_block(v, v->block[v->cur_blk_idx][block_map[i]], i, val, mquant,
+-                                                 (i & 4) ? v->codingset2 : v->codingset);
++                    VC1_PROBE_STEP(v, PROBE_COEFF,
++                                   ret = vc1_decode_intra_block(v, v->block[v->cur_blk_idx][block_map[i]], i, val, mquant,
++                                                                (i & 4) ? v->codingset2 : v->codingset));
+                     if (ret < 0)
+                         return ret;
+                     if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                         continue;
+-                    v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[i]]);
++                    vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[i]]);
+                     if (v->rangeredfrm)
+                         for (j = 0; j < 64; j++)
+                             v->block[v->cur_blk_idx][block_map[i]][j] *= 2;
+@@ -1431,13 +1511,14 @@ static int vc1_decode_p_mb(VC1Context *v)
+                     if (i == 1 || i == 3 || s->mb_x)
+                         v->c_avail = v->mb_type[s->block_index[i] - 1];
+ 
+-                    ret = vc1_decode_intra_block(v, v->block[v->cur_blk_idx][block_map[i]], i, is_coded[i], mquant,
+-                                                 (i & 4) ? v->codingset2 : v->codingset);
++                    VC1_PROBE_STEP(v, PROBE_COEFF,
++                                   ret = vc1_decode_intra_block(v, v->block[v->cur_blk_idx][block_map[i]], i, is_coded[i], mquant,
++                                                                (i & 4) ? v->codingset2 : v->codingset));
+                     if (ret < 0)
+                         return ret;
+                     if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                         continue;
+-                    v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[i]]);
++                    vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[i]]);
+                     if (v->rangeredfrm)
+                         for (j = 0; j < 64; j++)
+                             v->block[v->cur_blk_idx][block_map[i]][j] *= 2;
+@@ -1474,8 +1555,8 @@ static int vc1_decode_p_mb(VC1Context *v)
+     }
+ end:
+     if (v->overlap && v->pq >= 9)
+-        ff_vc1_p_overlap_filter(v);
+-    vc1_put_blocks_clamped(v, 1);
++        VC1_PROBE_STEP(v, PROBE_FILTER, ff_vc1_p_overlap_filter(v));
++    VC1_PROBE_STEP(v, PROBE_WRITEBACK, vc1_put_blocks_clamped(v, 1));
+ 
+     v->cbp[s->mb_x]      = block_cbp;
+     v->ttblk[s->mb_x]    = block_tt;
+@@ -1583,7 +1664,7 @@ static int vc1_decode_p_mb_intfr(VC1Context *v)
+                     return ret;
+                 if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                     continue;
+-                v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[i]]);
++                vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[i]]);
+                 block_cbp |= 0xf << (i << 2);
+             }
+ 
+@@ -1749,7 +1830,7 @@ static int vc1_decode_p_mb_intfi(VC1Context *v)
+                 return ret;
+             if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                 continue;
+-            v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[i]]);
++            vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[i]]);
+             block_cbp |= 0xf << (i << 2);
+         }
+     } else {
+@@ -1955,7 +2036,7 @@ static int vc1_decode_b_mb(VC1Context *v)
+                 return ret;
+             if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                 continue;
+-            v->vc1dsp.vc1_inv_trans_8x8(v->blocks[i]);
++            vc1_probe_transform(v, vc1_inv_trans_8x8, v->blocks[i]);
+             if (v->rangeredfrm)
+                 for (j = 0; j < 64; j++)
+                     v->blocks[i][j] *= 2;
+@@ -2036,7 +2117,7 @@ static int vc1_decode_b_mb_intfi(VC1Context *v)
+                 return ret;
+             if (CONFIG_GRAY && (i > 3) && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                 continue;
+-            v->vc1dsp.vc1_inv_trans_8x8(v->blocks[i]);
++            vc1_probe_transform(v, vc1_inv_trans_8x8, v->blocks[i]);
+             if (v->rangeredfrm)
+                 for (j = 0; j < 64; j++)
+                     v->blocks[i][j] <<= 1;
+@@ -2232,7 +2313,7 @@ static int vc1_decode_b_mb_intfr(VC1Context *v)
+                 return ret;
+             if (CONFIG_GRAY && i > 3 && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                 continue;
+-            v->vc1dsp.vc1_inv_trans_8x8(v->blocks[i]);
++            vc1_probe_transform(v, vc1_inv_trans_8x8, v->blocks[i]);
+             if (i < 4) {
+                 stride_y = s->linesize << fieldtx;
+                 off = (fieldtx) ? ((i & 1) * 8) + ((i & 2) >> 1) * s->linesize : (i & 1) * 8 + 4 * (i & 2) * s->linesize;
+@@ -2544,6 +2625,7 @@ static void vc1_decode_i_blocks(VC1Context *v)
+         s->mb_x = 0;
+         init_block_index(v);
+         for (; s->mb_x < v->end_mb_x; s->mb_x++) {
++            vc1_probe_begin(v);
+             update_block_index(s);
+             s->bdsp.clear_blocks(v->block[v->cur_blk_idx][0]);
+             mb_pos = s->mb_x + s->mb_y * s->mb_width;
+@@ -2568,30 +2650,32 @@ static void vc1_decode_i_blocks(VC1Context *v)
+                     val = vc1_coded_block_pred(&v->s, k, val);
+                 cbp |= val << (5 - k);
+ 
+-                vc1_decode_i_block(v, v->block[v->cur_blk_idx][block_map[k]], k, val, (k < 4) ? v->codingset : v->codingset2);
++                VC1_PROBE_STEP(v, PROBE_COEFF,
++                               vc1_decode_i_block(v, v->block[v->cur_blk_idx][block_map[k]], k, val,
++                                                  (k < 4) ? v->codingset : v->codingset2));
+ 
+                 if (CONFIG_GRAY && k > 3 && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                     continue;
+-                v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[k]]);
++                vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[k]]);
+             }
+ 
+             if (v->overlap && v->pq >= 9) {
+-                ff_vc1_i_overlap_filter(v);
++                VC1_PROBE_STEP(v, PROBE_FILTER, ff_vc1_i_overlap_filter(v));
+                 if (v->rangeredfrm)
+                     for (k = 0; k < 6; k++)
+                         for (j = 0; j < 64; j++)
+                             v->block[v->cur_blk_idx][block_map[k]][j] *= 2;
+-                vc1_put_blocks_clamped(v, 1);
++                VC1_PROBE_STEP(v, PROBE_WRITEBACK, vc1_put_blocks_clamped(v, 1));
+             } else {
+                 if (v->rangeredfrm)
+                     for (k = 0; k < 6; k++)
+                         for (j = 0; j < 64; j++)
+                             v->block[v->cur_blk_idx][block_map[k]][j] = (v->block[v->cur_blk_idx][block_map[k]][j] - 64) * 2;
+-                vc1_put_blocks_clamped(v, 0);
++                VC1_PROBE_STEP(v, PROBE_WRITEBACK, vc1_put_blocks_clamped(v, 0));
+             }
+ 
+             if (v->loop_filter)
+-                ff_vc1_i_loop_filter(v);
++                VC1_PROBE_STEP(v, PROBE_FILTER, ff_vc1_i_loop_filter(v));
+ 
+             if (get_bits_left(&v->gb) < 0) {
+                 ff_er_add_slice(&s->er, 0, 0, s->mb_x, s->mb_y, ER_MB_ERROR);
+@@ -2604,6 +2688,7 @@ static void vc1_decode_i_blocks(VC1Context *v)
+             v->top_blk_idx = (v->top_blk_idx + 1) % (v->end_mb_x + 2);
+             v->left_blk_idx = (v->left_blk_idx + 1) % (v->end_mb_x + 2);
+             v->cur_blk_idx = (v->cur_blk_idx + 1) % (v->end_mb_x + 2);
++            vc1_probe_end(v);
+         }
+ 
+         s->first_slice_line = 0;
+@@ -2718,7 +2803,7 @@ static int vc1_decode_i_blocks_adv(VC1Context *v)
+ 
+                 if (CONFIG_GRAY && k > 3 && (s->avctx->flags & AV_CODEC_FLAG_GRAY))
+                     continue;
+-                v->vc1dsp.vc1_inv_trans_8x8(v->block[v->cur_blk_idx][block_map[k]]);
++                vc1_probe_transform(v, vc1_inv_trans_8x8, v->block[v->cur_blk_idx][block_map[k]]);
+             }
+ 
+             if (v->overlap && (v->pq >= 9 || v->condover != CONDOVER_NONE))
+@@ -2802,11 +2887,13 @@ static void vc1_decode_p_blocks(VC1Context *v)
+                 if (apply_loop_filter)
+                     ff_vc1_p_intfr_loop_filter(v);
+             } else {
++                vc1_probe_begin(v);
+                 ret = vc1_decode_p_mb(v);
+                 if (apply_loop_filter)
+-                    ff_vc1_p_loop_filter(v);
++                    VC1_PROBE_STEP(v, PROBE_FILTER, ff_vc1_p_loop_filter(v));
+             }
+             if (ret < 0 || get_bits_left(&v->gb) < 0 || get_bits_count(&v->gb) < 0) {
++                v->probe_started = 0;
+                 // TODO: may need modification to handle slice coding
+                 ff_er_add_slice(&s->er, 0, s->start_mb_y, s->mb_x, s->mb_y, ER_MB_ERROR);
+                 av_log(s->avctx, AV_LOG_ERROR, "Error or Bits overconsumption: %i > %i at %ix%i\n",
+@@ -2817,6 +2904,8 @@ static void vc1_decode_p_blocks(VC1Context *v)
+             inc_blk_idx(v->top_blk_idx);
+             inc_blk_idx(v->left_blk_idx);
+             inc_blk_idx(v->cur_blk_idx);
++            if (v->fcm == PROGRESSIVE)
++                vc1_probe_end(v);
+         }
+         memmove(v->cbp_base,
+                 v->cbp - s->mb_stride,
+@@ -2936,6 +3025,7 @@ static void vc1_decode_skip_blocks(VC1Context *v)
+ 
+ void ff_vc1_decode_blocks(VC1Context *v)
+ {
++    v->probe_started = 0;
+ 
+     v->esc3_level_length = 0;
+     if (v->x8_type) {

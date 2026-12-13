@@ -1,0 +1,13 @@
+name: Format crates
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo test --locked -p days-ui -p days-font -p days-gpk -p days-script -p days-save -p days-route --lib

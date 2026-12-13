@@ -1,0 +1,9 @@
+[package]
+name = "days-text-regression"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[dependencies]
+days-font = { path = "../../crates/days-font" }
+days-ui = { path = "../../crates/days-ui" }
+log = "0.4.34"

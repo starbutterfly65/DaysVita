@@ -1,0 +1,16 @@
+[package]
+name = "cross-ui-check"
+version = "0.1.0"
+edition = "2021"
+[workspace]
+[dependencies]
+days-ui = { path = "../../crates/days-ui" }
+days-gpk = { path = "../../crates/days-gpk" }
+days-save = { path = "../../crates/days-save" }
+days-font = { path = "../../crates/days-font" }
+days-route = { path = "../../crates/days-route" }
+days-script = { path = "../../crates/days-script" }
+thiserror = "=2.0.20"
+miniz_oxide = "=0.9.1"
+png = "=0.18.1"
+log = "=0.4.34"

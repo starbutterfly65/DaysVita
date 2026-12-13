@@ -1,0 +1,67 @@
+{
+  "commit": "0626f59874f96347e89fe95d3c0e1969b4ca4a35",
+  "files": {
+    "circle.svg": {
+      "sha256": "3d45c2e31c98e4d12b6d03a30cfd81640333e63dc4c3d96d20c71bb08e5869d4",
+      "matches_upstream": true
+    },
+    "cross.svg": {
+      "sha256": "b1342271e1f0a3c897dd3aabb0a73d4aee0811df05bd8c4597e262b20d89fcd0",
+      "matches_upstream": true
+    },
+    "dpad-down.svg": {
+      "sha256": "cfe97150f7488ef0623bf1369425e0743f3ec502942a2905970c454ad623d01a",
+      "matches_upstream": true
+    },
+    "dpad-left.svg": {
+      "sha256": "d5e42054dcc00205db699d62811af49f4733978a21e3505bf1a6d4e94cec6a07",
+      "matches_upstream": true
+    },
+    "dpad-right.svg": {
+      "sha256": "91fd3708d19d951dc48bbf6c5459dcb55acc81031646ee3f6ed5b90fed96cad8",
+      "matches_upstream": true
+    },
+    "dpad-up.svg": {
+      "sha256": "d728b6675c35a140bca8a90788007c6a3f25e0f30f2bc6c51f1788bb5b0c881f",
+      "matches_upstream": true
+    },
+    "l.svg": {
+      "sha256": "d10f33097fc8c7a08c108230261d0bd692882d6d4ee53db34c6724efa09be4da",
+      "matches_upstream": true
+    },
+    "lstick.svg": {
+      "sha256": "3094e9a128c37d1ba103a79b45550278a66151ba629439ec11f5dff4f35ea43a",
+      "matches_upstream": true
+    },
+    "r.svg": {
+      "sha256": "f2d60d5fcb622e1256a6f252abed135dac6d2010cc381520db08b163f53fd282",
+      "matches_upstream": true,
+      "restored_from_upstream": true,
+      "local_input_was_http_503": true
+    },
+    "rstick.svg": {
+      "sha256": "500ea99a6e57d7791f1ae5fda8c5554238273662925fa37109c0569ded0d77ed",
+      "matches_upstream": true
+    },
+    "select.svg": {
+      "sha256": "1541c1f200347167b5fddbeca0637625d7d74fac5ae3f3fd547874a3267cf376",
+      "matches_upstream": true
+    },
+    "square.svg": {
+      "sha256": "68ed2994c07d28488ae52800792be5fa3f4de944d7a54a2c381b26ec553829db",
+      "matches_upstream": true
+    },
+    "start.svg": {
+      "sha256": "ffab4e62d3682526ebe522a50455691cee89ad509cc0a66bf30e258c202e5184",
+      "matches_upstream": true
+    },
+    "touch-front.svg": {
+      "sha256": "dcc61e14e0ad538dda457f45a7144a53b42bbceaa8a8431556c0377ff63a183a",
+      "matches_upstream": true
+    },
+    "triangle.svg": {
+      "sha256": "d38c11bad94072c08c8f7ca5c3ea4ec84b50d80347455119776cd52a36af821c",
+      "matches_upstream": true
+    }
+  }
+}

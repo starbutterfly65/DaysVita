@@ -1,0 +1,44 @@
+/target
+*.orig
+
+# Extracted game assets and anything derived from the user's own install.
+# Never commit game data.
+/extracted
+/assets-cache
+*.GPK
+*.gpk
+*.ors
+*.ORS
+*.wmv
+*.WMV
+
+# Cargo.lock is intentionally NOT ignored. It is the pin that makes the
+# dependency policy in docs/DEPENDENCIES.md real. Do not add it here.
+
+# Release archives and the vendored SDL3/ffmpeg builds land under /target, which
+# is already ignored above. The submodule *sources* in third_party/ are tracked
+# by git as submodules and must not be listed here.
+
+# Local environment settings
+*.env
+
+# Local Vita builds, game data and credentials
+**/target/
+**/__pycache__/
+/analysis/
+/assets/*.dat
+/assets/NotoSansTC-VF.ttf
+/vita/build*/
+/vita/launcher/
+/vita/sce_sys/
+*.vpk
+*.self
+*.velf
+*.psp2dmp
+*.log
+*.key
+*.packkey
+*.DAT
+*.daysengine
+*.dmp
+/save-prompt-base.png

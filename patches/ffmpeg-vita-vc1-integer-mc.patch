@@ -1,0 +1,15 @@
+diff --git a/libavcodec/vc1_mc.c b/libavcodec/vc1_mc.c
+--- a/libavcodec/vc1_mc.c
++++ b/libavcodec/vc1_mc.c
+@@ -420,7 +420,10 @@ void ff_vc1_mc_1mv(VC1Context *v, int dir)
+ 
+     if (s->mspel) {
+         dxy = ((my & 3) << 2) | (mx & 3);
+-        v->vc1dsp.put_vc1_mspel_pixels_tab[0][dxy](s->dest[0], srcY, s->linesize, v->rnd);
++        if (!dxy && !(((uintptr_t)s->dest[0] | s->linesize) & 15))
++            s->hdsp.put_pixels_tab[0][0](s->dest[0], srcY, s->linesize, 16);
++        else
++            v->vc1dsp.put_vc1_mspel_pixels_tab[0][dxy](s->dest[0], srcY, s->linesize, v->rnd);
+     } else { // hpel mc - always used for luma
+         dxy = (my & 2) | ((mx & 2) >> 1);
+         if (!v->rnd)
