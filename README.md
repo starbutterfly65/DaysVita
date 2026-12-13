@@ -18,7 +18,7 @@ ux0:data/DaysVita/
   cross days/
 ```
 
-游戏只从 `ux0:data/DaysVita/` 读取。如果游戏仍在旧的 `ux0:data/days engine/`，请关闭应用后将对应游戏的整份子目录移到 `ux0:data/DaysVita/`。首次启动会在新设置文件尚不存在时导入旧的引擎和启动器设置；游戏和存档不会自动迁移。
+游戏只从 `ux0:data/DaysVita/` 读取。首次启动会在新设置文件尚不存在时导入旧的引擎和启动器设置；游戏和存档不会自动迁移。
 
 请自行提供合法取得的完整游戏。仓库不包含商业游戏资源、游戏 EXE/DLL、GPK、存档、保护层密钥或模块转储。`back`、`bak` 备份目录不参与资源加载。
 
@@ -28,7 +28,7 @@ Cross Days 部分版本需要从自己的运行环境导出 `CrossDays.key` / `C
 
 本分支仅维护 Vita 构建，已移除上游 Android 工程、桌面分发脚本、容器及 IDE 配置。通用引擎、格式工具与测试继续保留。
 
-见 [Vita 构建指南](docs/VITA.md)。Vita C 入口和 CMake 配置位于 `vita/`；SDL 本地修改以 `patches/sdl3-vita.patch` 保存。默认生成无商业图片的文字菜单资源，现有个人菜单图片不随源码发布。
+见 [Vita 构建指南](docs/VITA.md)。Vita C 入口和 CMake 配置位于 `vita/`；SDL 本地修改以 `patches/sdl3-vita.patch` 保存。默认生成无商业图片的文字菜单资源，现有菜单素材不随源码发布。
 
 其他说明见[文档索引](docs/README.md)，维护脚本和测试入口见[工具索引](tools/README.md)。
 
