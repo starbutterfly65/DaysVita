@@ -7,7 +7,7 @@ DaysVita 是 DaysEngine 的 PS Vita 原生移植，基于 [superboo07/DaysEngine
 
 ## 当前状态
 
-VitaSDK 原生 ARMv7 构建能够生成 VPK，Vita3K 和实机已有运行反馈。项目仍在修复阶段；最新 School Days 存档倒计时及好感度结算修改已编译，但尚未完成运行回归。不要把构建成功理解为三款游戏全部流程通过。
+VitaSDK 原生 ARMv7 构建能够生成 VPK，SDHQ,ShD,CrD均已经过20小时以上的测试，运行状况良好。SD待完整测试。
 
 ## 游戏数据
 
