@@ -22,11 +22,11 @@ ux0:data/DaysVita/
   school days 2005/    # SD.exe、PACKS/ 和可选的 SAVE/
 ```
 
-游戏只从 `ux0:data/DaysVita/` 读取。首次启动会在新设置文件尚不存在时导入旧的引擎和启动器设置；游戏和存档不会自动迁移。
+游戏只从 `ux0:data/DaysVita/` 读取。首次启动会在新设置文件尚不存在时导入旧的引擎和启动器设置。
 
-请自行提供合法取得的完整游戏。仓库不包含商业游戏资源、游戏 EXE/DLL、GPK、存档、保护层密钥或模块转储。`back`、`bak` 备份目录不参与资源加载。
+请自行提供合法取得的完整游戏。仓库不包含商业游戏资源、游戏 EXE/DLL、GPK、存档、保护层密钥或模块转储。
 
-Cross Days 部分版本需要从自己的运行环境导出 `CrossDays.key` / `CrossDays.packkey`，工具见 `tools/extract-crossdays-*.py`。这些文件只放在本地游戏目录，不能提交。
+Cross Days 的汉化组版本需要在程序的设置菜单内使用 “文件工具-Cross_Days生成密钥” 选项，生成汉化补丁的读取密钥
 
 ## 构建
 
@@ -68,15 +68,13 @@ Cross Days 部分版本需要从自己的运行环境导出 `CrossDays.key` / `C
 | L／R | 降低／提高播放速度 |
 | SELECT | 打开游戏选项 |
 
-**START** 用于退出。HQ、Shiny Days 和 Cross Days 在普通播放中响应退出，剧情选项或工具栏聚焦时会先处理取消操作。SD 中按 START 会退出程序。若要从 SD 返回启动器，可在游戏选项中先返回标题，再从标题菜单选择退出。
-
-**SD** 支持前屏轻点，效果相当于鼠标左键。可以点击菜单、存档槽、剧情选项和播放工具栏。也可按下右摇杆聚焦工具栏。工具栏和好感度条一起显示，约 5 秒无操作后一起淡出。聚焦工具栏时按 **↓** 会立即开始淡出。存读档页可用 **L／R** 翻页。
+**START** 用于退出。HQ、Shiny Days 和 Cross Days 在普通播放中响应退出，剧情选项或工具栏聚焦时会先处理取消操作。
 
 在 Vita 上，HQ、Shiny Days 和 Cross Days 固定使用 16:9，SD 保留 4:3。
 
-## 存档与调试
+## 调试
 
-更换版本前备份存档。Cross Days 的 `.DAT` 仅写入原 EXE 接受的记录，DaysVita 的额外选择历史保存在相邻 `.daysengine` 文件中。应用设置位于 `ux0:data/DaysVita/DaysVita.ini` 和 `launcher-settings.ini`，日志位于同目录的 `DaysVita.log` 和 `native-errors.log`。
+应用设置位于 `ux0:data/DaysVita/DaysVita.ini` 和 `launcher-settings.ini`，日志位于同目录的 `DaysVita.log` 和 `native-errors.log`。
 
 ## 许可证与致谢
 
